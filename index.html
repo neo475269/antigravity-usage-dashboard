@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Usage Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --card-border: #f1f5f9;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --placeholder: #94a3b8;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --link: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #2563eb;
+      --chart-2: #0ea5e9;
+      --chart-3: #8b5cf6;
+      --chart-4: #10b981;
+      --chart-5: #f59e0b;
+      --chart-6: #ec4899;
+    }
+    html.dark {
+      --background: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --card-border: #1e293b;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --placeholder: #64748b;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --link: #60a5fa;
+      --success: #22c55e;
+      --warning: #fbbf24;
+      --error: #f87171;
+      --chart-1: #3b82f6;
+      --chart-2: #38bdf8;
+      --chart-3: #a78bfa;
+      --chart-4: #34d399;
+      --chart-5: #fbbf24;
+      --chart-6: #f472b6;
+    }
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .bar-transition { transition: width 0.35s ease, opacity 0.2s ease; }
+    .tab-btn[aria-selected="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .tab-btn[aria-selected="false"] {
+      background-color: transparent;
+      color: var(--muted-foreground);
+      border-color: var(--border);
+    }
+    .tab-btn[aria-selected="false"]:hover {
+      color: var(--foreground);
+      background-color: var(--card);
+    }
+    .pill-btn[aria-pressed="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .pill-btn[aria-pressed="false"] {
+      background-color: transparent;
+      color: var(--muted-foreground);
+      border-color: var(--border);
+    }
+    .pill-btn[aria-pressed="false"]:hover {
+      color: var(--foreground);
+    }
+    .tooltip-box {
+      pointer-events: none;
+      transition: opacity 0.12s ease;
+    }
+  </style>
+  <script>
+    (function() {
+      const saved = localStorage.getItem('ag-theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark' || (!saved && prefersDark)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+</head>
+<body class="antialiased min-w-0 m-0 p-0">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--foreground)]">Antigravity Usage Dashboard</h1>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]" id="dateRangeBadge">Loading...</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1" id="subtitleMeta">Fetching latest telemetry...</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="refreshBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:opacity-85 cursor-pointer">Refresh</button>
+        <button id="themeBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:opacity-85 cursor-pointer">Theme</button>
+        <button id="exportCsvBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:opacity-85 cursor-pointer">Export CSV</button>
+        <button id="exportJsonBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:opacity-85 cursor-pointer">Export JSON</button>
+      </div>
+    </header>
+
+    <!-- Error banner -->
+    <div id="errorBanner" class="hidden p-4 rounded-xl bg-[var(--card)] border border-[var(--error)] text-xs text-[var(--error)]"></div>
+
+    <!-- Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1" role="tablist" aria-label="Dashboard sections">
+      <button class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer" role="tab" aria-selected="true" data-tab="overview">Overview</button>
+      <button class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer" role="tab" aria-selected="false" data-tab="models">Models &amp; Cache</button>
+      <button class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer" role="tab" aria-selected="false" data-tab="tools">Tools &amp; Workflows</button>
+      <button class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer" role="tab" aria-selected="false" data-tab="sessions">Sessions Explorer (<span id="sessionTabCount">0</span>)</button>
+    </nav>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="space-y-5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpiGrid"></div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Daily Activity &amp; Token Consumption</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5" id="dailyChartDesc">Stacked daily tokens across Cache Read, Uncached Input, and Output</p>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap" id="dailyMetricControls">
+            <button class="pill-btn px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer" aria-pressed="true" data-metric="tokens">Tokens</button>
+            <button class="pill-btn px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer" aria-pressed="false" data-metric="calls">Model Calls</button>
+            <button class="pill-btn px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer" aria-pressed="false" data-metric="tools">Tool Calls</button>
+            <button class="pill-btn px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer" aria-pressed="false" data-metric="turns">User Turns</button>
+          </div>
+        </div>
+        <div class="relative w-full overflow-x-auto">
+          <div id="dailyChartContainer" class="min-w-[600px]"></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--card-border)] text-xs text-[var(--muted-foreground)]" id="dailyLegend"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Workload Category Mix</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Interactive chats vs. scheduled automations &amp; subagents</p>
+          </div>
+          <div id="categoryBreakdown" class="space-y-3.5"></div>
+        </div>
+
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-semibold text-[var(--foreground)]">Activity Heatmap (Day &times; Hour)</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Model &amp; user events by local hour (UTC+08:00)</p>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+              <span>Less</span>
+              <span class="w-3 h-3 rounded-sm inline-block border border-[var(--border)]" style="background: transparent;"></span>
+              <span class="w-3 h-3 rounded-sm inline-block" style="background: var(--chart-1); opacity: 0.25;"></span>
+              <span class="w-3 h-3 rounded-sm inline-block" style="background: var(--chart-1); opacity: 0.5;"></span>
+              <span class="w-3 h-3 rounded-sm inline-block" style="background: var(--chart-1); opacity: 0.78;"></span>
+              <span class="w-3 h-3 rounded-sm inline-block" style="background: var(--chart-1); opacity: 1;"></span>
+              <span>More</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <div id="heatmapContainer" class="min-w-[540px]"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Heaviest Sessions by Token Volume</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Click any session to inspect detailed telemetry (titles anonymized)</p>
+          </div>
+          <button id="viewAllSessionsBtn" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">View all sessions &rarr;</button>
+        </div>
+        <div id="topSessionsList" class="divide-y divide-[var(--card-border)]"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MODELS & CACHE -->
+    <section id="tab-models" class="space-y-5 hidden">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="cacheKpiGrid"></div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Overall Token Composition</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Prompt cache hits reduce redundant token reprocessing across long sessions</p>
+          </div>
+          <span class="text-xs font-mono tabular-nums text-[var(--foreground)]" id="totalTokensLabel"></span>
+        </div>
+        <div id="tokenCompositionBar" class="w-full h-5 rounded-lg overflow-hidden flex border border-[var(--border)]"></div>
+        <div id="tokenCompositionLegend" class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1"></div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">Model Performance &amp; Utilization Breakdown</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Distribution of calls, token volume, tool usage, and prompt cache hit rates by model</p>
+        </div>
+        <div id="modelsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+        <h2 class="text-sm font-semibold text-[var(--foreground)]">Model Telemetry Table</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2.5 pr-4 font-medium">Model</th>
+                <th class="py-2.5 px-3 font-medium text-right">Calls</th>
+                <th class="py-2.5 px-3 font-medium text-right">Tool Calls</th>
+                <th class="py-2.5 px-3 font-medium text-right">Cache Read</th>
+                <th class="py-2.5 px-3 font-medium text-right">Uncached In</th>
+                <th class="py-2.5 px-3 font-medium text-right">Output</th>
+                <th class="py-2.5 px-3 font-medium text-right">Avg Tok / Call</th>
+                <th class="py-2.5 pl-3 font-medium text-right">Cache Hit %</th>
+              </tr>
+            </thead>
+            <tbody id="modelsTableBody" class="divide-y divide-[var(--card-border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TOOLS & WORKFLOWS -->
+    <section id="tab-tools" class="space-y-5 hidden">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="toolsKpiGrid"></div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Tool Invocation Leaderboard</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5" id="toolsSubtitle">Distinct tools invoked across sessions</p>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap" id="toolGroupFilters"></div>
+        </div>
+        <div id="toolsBarChart" class="space-y-2.5"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">Tool Groups Share</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Functional mix of agent capabilities used</p>
+          <div id="toolGroupBreakdown" class="space-y-3 pt-1"></div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">Storage &amp; Artifacts by Workload</h2>
+          <p class="text-xs text-[var(--muted-foreground)]" id="storageSubtitle">Local brain directory footprint</p>
+          <div id="storageBreakdown" class="space-y-3 pt-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SESSIONS EXPLORER -->
+    <section id="tab-sessions" class="space-y-4 hidden">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+          <div class="lg:col-span-5">
+            <label for="sessionSearch" class="block text-xs text-[var(--muted-foreground)] mb-1">Search sessions</label>
+            <input id="sessionSearch" type="text" placeholder="Filter by label, ID, or tool..." class="w-full px-3 py-1.5 rounded-lg text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+          </div>
+          <div class="lg:col-span-2">
+            <label for="categoryFilter" class="block text-xs text-[var(--muted-foreground)] mb-1">Category</label>
+            <select id="categoryFilter" class="w-full px-2.5 py-1.5 rounded-lg text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+              <option value="all">All Categories</option>
+            </select>
+          </div>
+          <div class="lg:col-span-3">
+            <label for="modelFilter" class="block text-xs text-[var(--muted-foreground)] mb-1">Primary Model</label>
+            <select id="modelFilter" class="w-full px-2.5 py-1.5 rounded-lg text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+              <option value="all">All Models</option>
+            </select>
+          </div>
+          <div class="lg:col-span-2">
+            <label for="sortSelect" class="block text-xs text-[var(--muted-foreground)] mb-1">Sort By</label>
+            <select id="sortSelect" class="w-full px-2.5 py-1.5 rounded-lg text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+              <option value="updated_at">Most Recent</option>
+              <option value="total_tokens">Total Tokens</option>
+              <option value="model_calls">Model Calls</option>
+              <option value="tool_calls">Tool Calls</option>
+              <option value="cache_hit_pct">Cache Hit %</option>
+              <option value="disk_bytes">Storage Size</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)] pt-1 border-t border-[var(--card-border)]">
+          <span id="filteredSummary">Showing 0 sessions</span>
+          <button id="resetFiltersBtn" class="text-[var(--link)] hover:underline cursor-pointer hidden">Reset filters</button>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)] bg-[var(--background)]">
+                <th class="py-2.5 px-4 font-medium">Session Label</th>
+                <th class="py-2.5 px-3 font-medium">Category</th>
+                <th class="py-2.5 px-3 font-medium">Model</th>
+                <th class="py-2.5 px-3 font-medium text-right">Calls</th>
+                <th class="py-2.5 px-3 font-medium text-right">Tools</th>
+                <th class="py-2.5 px-3 font-medium text-right">Total Tokens</th>
+                <th class="py-2.5 px-3 font-medium text-right">Cache %</th>
+                <th class="py-2.5 px-3 font-medium text-right">Storage</th>
+                <th class="py-2.5 px-4 font-medium text-right">Date</th>
+              </tr>
+            </thead>
+            <tbody id="sessionsTableBody" class="divide-y divide-[var(--card-border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Floating Tooltip -->
+  <div id="chartTooltip" class="tooltip-box fixed z-50 opacity-0 bg-[var(--card)] border border-[var(--border)] rounded-lg shadow-lg px-3 py-2 text-xs text-[var(--foreground)] max-w-xs"></div>
+
+  <!-- Session Detail Modal -->
+  <div id="sessionModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background: rgba(0,0,0,0.55);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl max-w-2xl w-full max-h-[88vh] overflow-y-auto shadow-2xl p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-[var(--card-border)]">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="modalCategory" class="px-2 py-0.5 rounded-full text-xs font-medium border border-[var(--border)]"></span>
+            <span id="modalModel" class="text-xs text-[var(--muted-foreground)]"></span>
+          </div>
+          <h3 id="modalTitle" class="text-base font-semibold text-[var(--foreground)] mt-1.5 break-words"></h3>
+          <p id="modalId" class="text-xs font-mono text-[var(--muted-foreground)] mt-0.5"></p>
+        </div>
+        <button id="closeModalBtn" class="px-2.5 py-1 rounded-lg text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Close</button>
+      </div>
+      <div id="modalBody" class="space-y-4 text-xs"></div>
+    </div>
+  </div>
+
+  <script>
+    let DATA = null;
+
+    const fmtNum = n => Number(n || 0).toLocaleString();
+    const fmtCompact = n => {
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return String(n);
+    };
+    const fmtBytes = b => {
+      if (b >= 1073741824) return (b / 1073741824).toFixed(2) + ' GB';
+      if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+      if (b >= 1024) return (b / 1024).toFixed(0) + ' KB';
+      return b + ' B';
+    };
+    const fmtDuration = sec => {
+      if (!sec || sec < 1) return '<1s';
+      if (sec < 60) return sec + 's';
+      if (sec < 3600) return Math.floor(sec / 60) + 'm ' + (sec % 60) + 's';
+      const hrs = Math.floor(sec / 3600);
+      if (hrs < 48) return hrs + 'h ' + Math.floor((sec % 3600) / 60) + 'm';
+      return (hrs / 24).toFixed(1) + 'd span';
+    };
+    const fmtShortDate = iso => {
+      if (!iso) return '';
+      const [, m, d] = iso.split('-');
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return `${months[parseInt(m,10)-1]} ${parseInt(d,10)}`;
+    };
+    const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    const CHART_VARS = ['--chart-1','--chart-2','--chart-3','--chart-4','--chart-5','--chart-6'];
+    const TOOL_GROUP_MAP = name => {
+      if (name === 'run_command' || name === 'manage_task' || name === 'schedule') return 'Shell & Scheduling';
+      if (['read_file','write_file','edit_file'].includes(name)) return 'File I/O';
+      if (name.startsWith('mcp_chrome_devtools') || name === 'webview_browser') return 'Browser & DevTools';
+      if (['send_message','invoke_subagent','manage_subagents'].includes(name)) return 'Subagents & Messaging';
+      if (['update_steps','update_focus','ask_question'].includes(name)) return 'Planning & UI';
+      return 'Search & Plugins';
+    };
+
+    const state = {
+      activeTab: 'overview',
+      dailyMetric: 'tokens',
+      toolGroup: 'All',
+      search: '',
+      category: 'all',
+      model: 'all',
+      sort: 'updated_at'
+    };
+
+    const tooltip = document.getElementById('chartTooltip');
+    function showTooltip(e, html) { tooltip.innerHTML = html; tooltip.style.opacity = '1'; moveTooltip(e); }
+    function moveTooltip(e) {
+      const pad = 12;
+      const rect = tooltip.getBoundingClientRect();
+      let x = e.clientX + pad, y = e.clientY + pad;
+      if (x + rect.width > window.innerWidth - 8) x = e.clientX - rect.width - pad;
+      if (y + rect.height > window.innerHeight - 8) y = e.clientY - rect.height - pad;
+      tooltip.style.left = Math.max(8, x) + 'px';
+      tooltip.style.top = Math.max(8, y) + 'px';
+    }
+    function hideTooltip() { tooltip.style.opacity = '0'; }
+
+    function renderHeaderMeta() {
+      const days = DATA.daily || [];
+      if (days.length) {
+        const first = fmtShortDate(days[0].date);
+        const last = fmtShortDate(days[days.length - 1].date);
+        const yr = days[days.length - 1].date.slice(0, 4);
+        document.getElementById('dateRangeBadge').textContent = `${first} – ${last}, ${yr} • ${days.length} days`;
+      }
+      const synced = (DATA.generated_at || '').replace('T', ' ').slice(0, 16);
+      document.getElementById('subtitleMeta').textContent =
+        `Synced ${synced} (${DATA.timezone || 'UTC+08:00'}) • ${DATA.totals.conversations_total} anonymized sessions • Auto-updated hourly`;
+    }
+
+    function renderKPIs() {
+      const t = DATA.totals;
+      const runCmdCount = (DATA.tools.find(x => x.name === 'run_command') || {count: 1}).count;
+      const avgTokPerCall = Math.round(t.total_tokens / Math.max(1, t.model_calls));
+      const cmdSuccessRate = (100 * (runCmdCount - t.command_errors) / Math.max(1, runCmdCount)).toFixed(1);
+      document.getElementById('sessionTabCount').textContent = t.conversations_total;
+      document.getElementById('viewAllSessionsBtn').textContent = `View all ${t.conversations_total} sessions →`;
+      document.getElementById('storageSubtitle').textContent = `Local brain directory footprint (${fmtBytes(t.disk_bytes_brain)} total)`;
+      document.getElementById('toolsSubtitle').textContent = `All ${DATA.tools.length} distinct tools invoked across your sessions`;
+
+      const cards = [
+        {
+          label: 'Total Tokens Processed',
+          value: fmtCompact(t.total_tokens),
+          sub: `${fmtCompact(t.cache_read_tokens)} cached • ${fmtCompact(t.input_tokens)} fresh in • ${fmtCompact(t.output_tokens)} out`,
+          accent: 'var(--chart-1)'
+        },
+        {
+          label: 'Prompt Cache Hit Rate',
+          value: `${t.overall_cache_hit_pct}%`,
+          sub: `${fmtCompact(t.cache_read_tokens)} of ${fmtCompact(t.total_prompt_tokens)} prompt tokens reused`,
+          accent: 'var(--success)'
+        },
+        {
+          label: 'Model & Tool Calls',
+          value: `${fmtNum(t.model_calls)} / ${fmtNum(t.tool_calls)}`,
+          sub: `${fmtCompact(avgTokPerCall)} avg tok/call • ${cmdSuccessRate}% shell success`,
+          accent: 'var(--chart-2)'
+        },
+        {
+          label: 'Sessions & Brain Storage',
+          value: `${t.conversations_total} sessions`,
+          sub: `${t.user_turns} user turns • ${fmtBytes(t.disk_bytes_brain)} local footprint`,
+          accent: 'var(--chart-3)'
+        }
+      ];
+      document.getElementById('kpiGrid').innerHTML = cards.map(c => `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col justify-between gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">${c.label}</span>
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${c.accent};"></span>
+          </div>
+          <div class="text-2xl font-semibold tabular-nums tracking-tight text-[var(--foreground)]">${c.value}</div>
+          <div class="text-xs text-[var(--muted-foreground)] leading-snug">${c.sub}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderDailyChart() {
+      const container = document.getElementById('dailyChartContainer');
+      const legend = document.getElementById('dailyLegend');
+      const desc = document.getElementById('dailyChartDesc');
+      const days = DATA.daily;
+      const metric = state.dailyMetric;
+
+      const W = 760, H = 250;
+      const pad = { top: 18, right: 16, bottom: 38, left: 56 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const vals = days.map(d => {
+        if (metric === 'tokens') return d.cache_read_tokens + d.input_tokens + d.output_tokens;
+        if (metric === 'calls') return d.model_calls;
+        if (metric === 'tools') return d.tool_calls;
+        return d.user_turns;
+      });
+      const maxVal = Math.max(...vals, 1);
+      const peakIdx = vals.indexOf(Math.max(...vals));
+      const peakDay = days[peakIdx];
+
+      const ticks = 4;
+      const barStep = plotW / Math.max(1, days.length);
+      const barW = Math.max(10, Math.min(28, barStep * 0.64));
+
+      let gridSvg = '';
+      for (let i = 0; i <= ticks; i++) {
+        const ratio = i / ticks;
+        const y = pad.top + plotH - ratio * plotH;
+        const v = maxVal * ratio;
+        const label = metric === 'tokens' ? fmtCompact(v) : Math.round(v);
+        gridSvg += `
+          <line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="var(--card-border)" stroke-dasharray="3 3" />
+          <text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--muted-foreground)" class="tabular-nums">${label}</text>
+        `;
+      }
+
+      let barsSvg = '';
+      const labelEvery = Math.max(1, Math.ceil(days.length / 10));
+      days.forEach((d, idx) => {
+        const cx = pad.left + idx * barStep + barStep / 2;
+        const x = cx - barW / 2;
+        const total = vals[idx];
+        const totalH = (total / maxVal) * plotH;
+
+        if (metric === 'tokens') {
+          const hCache = (d.cache_read_tokens / maxVal) * plotH;
+          const hInput = (d.input_tokens / maxVal) * plotH;
+          const hOut = Math.max(d.output_tokens > 0 ? 2 : 0, (d.output_tokens / maxVal) * plotH);
+          const yCache = pad.top + plotH - hCache;
+          const yInput = yCache - hInput;
+          const yOut = Math.max(pad.top, yInput - hOut);
+          barsSvg += `
+            <g class="daily-bar cursor-pointer" data-idx="${idx}">
+              <rect x="${x}" y="${pad.top}" width="${barW}" height="${plotH}" fill="transparent" />
+              <rect x="${x}" y="${yCache}" width="${barW}" height="${hCache}" rx="2" fill="var(--chart-1)" />
+              <rect x="${x}" y="${yInput}" width="${barW}" height="${hInput}" fill="var(--chart-2)" />
+              <rect x="${x}" y="${yOut}" width="${barW}" height="${hOut}" rx="2" fill="var(--chart-3)" />
+            </g>
+          `;
+        } else {
+          const color = metric === 'calls' ? 'var(--chart-1)' : metric === 'tools' ? 'var(--chart-2)' : 'var(--chart-4)';
+          const y = pad.top + plotH - totalH;
+          barsSvg += `
+            <g class="daily-bar cursor-pointer" data-idx="${idx}">
+              <rect x="${x}" y="${pad.top}" width="${barW}" height="${plotH}" fill="transparent" />
+              <rect x="${x}" y="${y}" width="${barW}" height="${totalH}" rx="3" fill="${color}" />
+            </g>
+          `;
+        }
+
+        if (idx % labelEvery === 0 || idx === days.length - 1) {
+          barsSvg += `<text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">${fmtShortDate(d.date)}</text>`;
+        }
+      });
+
+      container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto block">${gridSvg}${barsSvg}</svg>`;
+
+      container.querySelectorAll('.daily-bar').forEach(el => {
+        const d = days[Number(el.dataset.idx)];
+        const dayTotalTok = d.cache_read_tokens + d.input_tokens + d.output_tokens;
+        const dayCachePct = (d.cache_read_tokens + d.input_tokens) > 0
+          ? (100 * d.cache_read_tokens / (d.cache_read_tokens + d.input_tokens)).toFixed(1) : '0.0';
+        const html = `
+          <div class="font-semibold mb-1">${d.date} (${fmtShortDate(d.date)})</div>
+          <div class="space-y-0.5 tabular-nums">
+            <div class="flex justify-between gap-4"><span class="text-[var(--muted-foreground)]">Total Tokens:</span><span class="font-medium">${fmtCompact(dayTotalTok)}</span></div>
+            <div class="flex justify-between gap-4"><span class="text-[var(--muted-foreground)]">Cache Read:</span><span>${fmtCompact(d.cache_read_tokens)} (${dayCachePct}%)</span></div>
+            <div class="flex justify-between gap-4"><span class="text-[var(--muted-foreground)]">Uncached Input:</span><span>${fmtCompact(d.input_tokens)}</span></div>
+            <div class="flex justify-between gap-4"><span class="text-[var(--muted-foreground)]">Output:</span><span>${fmtCompact(d.output_tokens)}</span></div>
+            <div class="flex justify-between gap-4 pt-1 border-t border-[var(--card-border)]"><span class="text-[var(--muted-foreground)]">Model / Tool Calls:</span><span>${d.model_calls} / ${d.tool_calls}</span></div>
+            <div class="flex justify-between gap-4"><span class="text-[var(--muted-foreground)]">User Turns / New Sessions:</span><span>${d.user_turns} / ${d.conversations}</span></div>
+          </div>
+        `;
+        el.addEventListener('mouseenter', e => showTooltip(e, html));
+        el.addEventListener('mousemove', moveTooltip);
+        el.addEventListener('mouseleave', hideTooltip);
+      });
+
+      if (metric === 'tokens') {
+        desc.textContent = 'Stacked daily tokens across Cache Read, Uncached Input, and Output (hover bars for breakdown)';
+        legend.innerHTML = `
+          <div class="flex items-center gap-4 flex-wrap">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:var(--chart-1)"></span>Cache Read</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:var(--chart-2)"></span>Uncached Input</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:var(--chart-3)"></span>Output</span>
+          </div>
+          <span>Peak day: <strong class="text-[var(--foreground)]">${fmtShortDate(peakDay.date)} (${fmtCompact(vals[peakIdx])} tokens)</strong></span>
+        `;
+      } else if (metric === 'calls') {
+        desc.textContent = 'Daily planner / model invocations across all conversations and automations';
+        legend.innerHTML = `<span>Total: <strong class="text-[var(--foreground)]">${fmtNum(DATA.totals.model_calls)} model calls</strong></span><span>Peak day: <strong class="text-[var(--foreground)]">${fmtShortDate(peakDay.date)} (${vals[peakIdx]} calls)</strong></span>`;
+      } else if (metric === 'tools') {
+        desc.textContent = 'Daily tool executions (shell commands, file edits, browser actions, web searches)';
+        legend.innerHTML = `<span>Total: <strong class="text-[var(--foreground)]">${fmtNum(DATA.totals.tool_calls)} tool calls</strong></span><span>Peak day: <strong class="text-[var(--foreground)]">${fmtShortDate(peakDay.date)} (${vals[peakIdx]} tool calls)</strong></span>`;
+      } else {
+        desc.textContent = 'Daily explicit user prompts & automation triggers';
+        legend.innerHTML = `<span>Total: <strong class="text-[var(--foreground)]">${fmtNum(DATA.totals.user_turns)} user turns</strong></span><span>Peak day: <strong class="text-[var(--foreground)]">${fmtShortDate(peakDay.date)} (${vals[peakIdx]} turns)</strong></span>`;
+      }
+    }
+
+    function renderCategories() {
+      const totalTok = Math.max(1, DATA.totals.total_tokens);
+      const cats = [...DATA.categories].map((c, i) => ({
+        ...c,
+        total_tokens: c.input_tokens + c.cache_read_tokens + c.output_tokens,
+        color: `var(${CHART_VARS[i % CHART_VARS.length]})`
+      })).sort((a, b) => b.total_tokens - a.total_tokens);
+
+      document.getElementById('categoryBreakdown').innerHTML = cats.map(c => {
+        const pct = (100 * c.total_tokens / totalTok).toFixed(1);
+        const cachePct = (100 * c.cache_read_tokens / Math.max(1, c.input_tokens + c.cache_read_tokens)).toFixed(1);
+        return `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${c.color};"></span>
+                <span class="font-medium text-[var(--foreground)] truncate">${esc(c.category)}</span>
+                <span class="text-[var(--muted-foreground)]">(${c.conversations})</span>
+              </div>
+              <span class="font-mono tabular-nums text-[var(--foreground)] shrink-0">${fmtCompact(c.total_tokens)} <span class="text-[var(--muted-foreground)]">(${pct}%)</span></span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-[var(--background)] overflow-hidden border border-[var(--card-border)]">
+              <div class="h-full rounded-full bar-transition" style="width:${pct}%; background:${c.color};"></div>
+            </div>
+            <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)] tabular-nums">
+              <span>${c.model_calls} calls • ${c.tool_calls} tools</span>
+              <span>${cachePct}% cache hit</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderHeatmap() {
+      const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+      const grid = DATA.hourly_heatmap;
+      const maxVal = Math.max(...grid.flat(), 1);
+
+      let html = `<div class="grid gap-1" style="grid-template-columns: 42px repeat(24, minmax(0, 1fr));">`;
+      html += `<div></div>`;
+      for (let h = 0; h < 24; h++) {
+        html += `<div class="text-center text-xs text-[var(--muted-foreground)] tabular-nums">${h % 3 === 0 ? h : ''}</div>`;
+      }
+      grid.forEach((row, dIdx) => {
+        html += `<div class="text-xs text-[var(--muted-foreground)] flex items-center">${days[dIdx]}</div>`;
+        row.forEach((val, hIdx) => {
+          const opacity = val === 0 ? 0 : Math.max(0.18, Math.pow(val / maxVal, 0.7));
+          const bg = val === 0 ? 'transparent' : 'var(--chart-1)';
+          html += `
+            <div class="hm-cell aspect-square rounded-sm border border-[var(--card-border)] cursor-pointer"
+                 data-day="${days[dIdx]}" data-hour="${hIdx}" data-val="${val}"
+                 style="background:${bg}; opacity:${val === 0 ? 1 : opacity};"></div>
+          `;
+        });
+      });
+      html += `</div>`;
+      const el = document.getElementById('heatmapContainer');
+      el.innerHTML = html;
+
+      el.querySelectorAll('.hm-cell').forEach(cell => {
+        const d = cell.dataset.day, h = Number(cell.dataset.hour), v = Number(cell.dataset.val);
+        const hrLabel = `${String(h).padStart(2,'0')}:00 – ${String((h+1)%24).padStart(2,'0')}:00`;
+        cell.addEventListener('mouseenter', e => showTooltip(e, `<div class="font-semibold">${d}, ${hrLabel}</div><div class="tabular-nums text-[var(--muted-foreground)]">${v} agent/user events</div>`));
+        cell.addEventListener('mousemove', moveTooltip);
+        cell.addEventListener('mouseleave', hideTooltip);
+      });
+    }
+
+    function renderTopSessions() {
+      const top = [...DATA.conversations].sort((a, b) => b.total_tokens - a.total_tokens).slice(0, 6);
+      const maxTok = top[0]?.total_tokens || 1;
+      document.getElementById('topSessionsList').innerHTML = top.map(s => {
+        const w = (100 * s.total_tokens / maxTok).toFixed(1);
+        return `
+          <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:opacity-85 cursor-pointer session-row" data-id="${s.id}">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-medium text-[var(--foreground)] truncate">${esc(s.title)}</span>
+                <span class="px-2 py-0.5 rounded-full text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">${esc(s.category)}</span>
+              </div>
+              <div class="w-full max-w-md h-1.5 rounded-full bg-[var(--background)] overflow-hidden">
+                <div class="h-full rounded-full" style="width:${w}%; background:var(--chart-1);"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-4 text-xs tabular-nums shrink-0">
+              <div class="text-right">
+                <div class="font-semibold text-[var(--foreground)]">${fmtCompact(s.total_tokens)} tok</div>
+                <div class="text-[var(--muted-foreground)]">${s.model_calls} calls • ${s.cache_hit_pct}% cache</div>
+              </div>
+              <span class="text-[var(--muted-foreground)]">${fmtShortDate(s.date)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+      attachSessionRowClicks(document.getElementById('topSessionsList'));
+    }
+
+    function renderModelsTab() {
+      const t = DATA.totals;
+      const cacheSavedRatio = (t.cache_read_tokens / Math.max(1, t.input_tokens)).toFixed(1);
+      const outRatio = (100 * t.output_tokens / Math.max(1, t.total_tokens)).toFixed(2);
+      document.getElementById('cacheKpiGrid').innerHTML = [
+        { label: 'Cached Prompt Tokens', value: fmtCompact(t.cache_read_tokens), sub: `${t.overall_cache_hit_pct}% of all prompt tokens (${cacheSavedRatio}× uncached input)` },
+        { label: 'Uncached Fresh Input', value: fmtCompact(t.input_tokens), sub: `${(100 * t.input_tokens / Math.max(1, t.total_prompt_tokens)).toFixed(1)}% of prompt tokens across ${fmtNum(t.model_calls)} calls` },
+        { label: 'Generated Output Tokens', value: fmtCompact(t.output_tokens), sub: `${outRatio}% of total tokens • ${Math.round(t.output_tokens / Math.max(1, t.model_calls))} avg out/call` }
+      ].map(c => `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">${c.label}</div>
+          <div class="text-2xl font-semibold tabular-nums text-[var(--foreground)]">${c.value}</div>
+          <div class="text-xs text-[var(--muted-foreground)]">${c.sub}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('totalTokensLabel').textContent = `${fmtNum(t.total_tokens)} total tokens`;
+      const pCache = (100 * t.cache_read_tokens / Math.max(1, t.total_tokens)).toFixed(2);
+      const pIn = (100 * t.input_tokens / Math.max(1, t.total_tokens)).toFixed(2);
+      const pOut = (100 * t.output_tokens / Math.max(1, t.total_tokens)).toFixed(2);
+      document.getElementById('tokenCompositionBar').innerHTML = `
+        <div style="width:${pCache}%; background:var(--chart-1);" title="Cache Read: ${pCache}%"></div>
+        <div style="width:${pIn}%; background:var(--chart-2);" title="Uncached Input: ${pIn}%"></div>
+        <div style="width:${Math.max(1, Number(pOut))}%; background:var(--chart-3);" title="Output: ${pOut}%"></div>
+      `;
+      document.getElementById('tokenCompositionLegend').innerHTML = [
+        { label: 'Cache Read', pct: pCache, val: t.cache_read_tokens, color: 'var(--chart-1)' },
+        { label: 'Uncached Input', pct: pIn, val: t.input_tokens, color: 'var(--chart-2)' },
+        { label: 'Output', pct: pOut, val: t.output_tokens, color: 'var(--chart-3)' }
+      ].map(x => `
+        <div class="flex items-center justify-between p-2.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-xs">
+          <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm" style="background:${x.color}"></span>${x.label}</span>
+          <span class="font-mono tabular-nums font-medium">${fmtCompact(x.val)} (${x.pct}%)</span>
+        </div>
+      `).join('');
+
+      document.getElementById('modelsGrid').innerHTML = DATA.models.map((m, idx) => {
+        const tot = m.input_tokens + m.cache_read_tokens + m.output_tokens;
+        const share = (100 * tot / Math.max(1, t.total_tokens)).toFixed(1);
+        const cacheHit = (100 * m.cache_read_tokens / Math.max(1, m.input_tokens + m.cache_read_tokens)).toFixed(1);
+        const avgPerCall = Math.round(tot / Math.max(1, m.calls));
+        const color = `var(${CHART_VARS[idx % CHART_VARS.length]})`;
+        return `
+          <div class="p-4 rounded-xl bg-[var(--background)] border border-[var(--card-border)] space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-3 h-3 rounded-full shrink-0" style="background:${color};"></span>
+                <span class="text-sm font-semibold text-[var(--foreground)] truncate">${esc(m.name)}</span>
+              </div>
+              <span class="text-xs font-mono tabular-nums px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)]">${share}% share</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[var(--card)] overflow-hidden">
+              <div class="h-full rounded-full" style="width:${share}%; background:${color};"></div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
+              <div><div class="text-[var(--muted-foreground)]">Calls</div><div class="font-semibold text-[var(--foreground)]">${fmtNum(m.calls)}</div></div>
+              <div><div class="text-[var(--muted-foreground)]">Tokens</div><div class="font-semibold text-[var(--foreground)]">${fmtCompact(tot)}</div></div>
+              <div><div class="text-[var(--muted-foreground)]">Cache Hit</div><div class="font-semibold text-[var(--success)]">${cacheHit}%</div></div>
+              <div><div class="text-[var(--muted-foreground)]">Avg / Call</div><div class="font-semibold text-[var(--foreground)]">${fmtCompact(avgPerCall)}</div></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('modelsTableBody').innerHTML = DATA.models.map(m => {
+        const tot = m.input_tokens + m.cache_read_tokens + m.output_tokens;
+        const cacheHit = (100 * m.cache_read_tokens / Math.max(1, m.input_tokens + m.cache_read_tokens)).toFixed(1);
+        const avgPerCall = Math.round(tot / Math.max(1, m.calls));
+        return `
+          <tr class="tabular-nums">
+            <td class="py-2.5 pr-4 font-medium text-[var(--foreground)]">${esc(m.name)}</td>
+            <td class="py-2.5 px-3 text-right">${fmtNum(m.calls)}</td>
+            <td class="py-2.5 px-3 text-right">${fmtNum(m.tool_calls)}</td>
+            <td class="py-2.5 px-3 text-right">${fmtCompact(m.cache_read_tokens)}</td>
+            <td class="py-2.5 px-3 text-right">${fmtCompact(m.input_tokens)}</td>
+            <td class="py-2.5 px-3 text-right">${fmtCompact(m.output_tokens)}</td>
+            <td class="py-2.5 px-3 text-right">${fmtCompact(avgPerCall)}</td>
+            <td class="py-2.5 pl-3 text-right font-medium text-[var(--success)]">${cacheHit}%</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderToolsTab() {
+      const t = DATA.totals;
+      const runCmdCount = (DATA.tools.find(x => x.name === 'run_command') || {count: 1}).count;
+      const sendMsgCount = (DATA.tools.find(x => x.name === 'send_message') || {count: 0}).count;
+      const groups = ['All', 'Shell & Scheduling', 'File I/O', 'Browser & DevTools', 'Planning & UI', 'Subagents & Messaging', 'Search & Plugins'];
+
+      document.getElementById('toolsKpiGrid').innerHTML = [
+        { label: 'Total Tool Invocations', value: fmtNum(t.tool_calls), sub: `${(t.tool_calls / Math.max(1, t.model_calls)).toFixed(2)} tools per model call` },
+        { label: 'Shell Command Success', value: `${(100 * (runCmdCount - t.command_errors) / Math.max(1, runCmdCount)).toFixed(1)}%`, sub: `${t.command_errors} non-zero exit codes out of ${runCmdCount} runs` },
+        { label: 'Subagent Delegations', value: fmtNum(t.subagent_invocations), sub: `${sendMsgCount} inter-agent messages` },
+        { label: 'Artifacts & Media Saved', value: fmtNum(t.artifacts_created), sub: `${fmtBytes(t.disk_bytes_brain)} across ${t.conversations_total} brain folders` }
+      ].map(c => `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">${c.label}</div>
+          <div class="text-2xl font-semibold tabular-nums text-[var(--foreground)]">${c.value}</div>
+          <div class="text-xs text-[var(--muted-foreground)]">${c.sub}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('toolGroupFilters').innerHTML = groups.map(g => `
+        <button class="pill-btn px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer" aria-pressed="${state.toolGroup === g}" data-tgroup="${g}">${g}</button>
+      `).join('');
+      document.querySelectorAll('#toolGroupFilters button').forEach(btn => {
+        btn.addEventListener('click', () => { state.toolGroup = btn.dataset.tgroup; renderToolsTab(); });
+      });
+
+      const filteredTools = state.toolGroup === 'All'
+        ? DATA.tools : DATA.tools.filter(x => TOOL_GROUP_MAP(x.name) === state.toolGroup);
+      const maxCount = filteredTools[0]?.count || 1;
+      const totalTools = Math.max(1, DATA.totals.tool_calls);
+
+      document.getElementById('toolsBarChart').innerHTML = filteredTools.map((tool, i) => {
+        const w = (100 * tool.count / maxCount).toFixed(1);
+        const pct = (100 * tool.count / totalTools).toFixed(1);
+        return `
+          <div class="grid grid-cols-12 items-center gap-2 text-xs">
+            <div class="col-span-5 sm:col-span-4 truncate font-mono text-[var(--foreground)]" title="${esc(tool.name)}">${esc(tool.name)}</div>
+            <div class="col-span-5 sm:col-span-6">
+              <div class="w-full h-3 rounded-full bg-[var(--background)] overflow-hidden border border-[var(--card-border)]">
+                <div class="h-full rounded-full bar-transition" style="width:${w}%; background:var(${CHART_VARS[i % 4]});"></div>
+              </div>
+            </div>
+            <div class="col-span-2 text-right font-mono tabular-nums text-[var(--foreground)]">${tool.count} <span class="text-[var(--muted-foreground)] hidden sm:inline">(${pct}%)</span></div>
+          </div>
+        `;
+      }).join('');
+
+      const groupTotals = {};
+      DATA.tools.forEach(x => { const g = TOOL_GROUP_MAP(x.name); groupTotals[g] = (groupTotals[g] || 0) + x.count; });
+      const sortedGroups = Object.entries(groupTotals).sort((a, b) => b[1] - a[1]);
+      document.getElementById('toolGroupBreakdown').innerHTML = sortedGroups.map(([g, cnt], i) => {
+        const pct = (100 * cnt / totalTools).toFixed(1);
+        return `
+          <div class="space-y-1 text-xs">
+            <div class="flex justify-between">
+              <span class="font-medium text-[var(--foreground)]">${g}</span>
+              <span class="font-mono tabular-nums text-[var(--muted-foreground)]">${cnt} (${pct}%)</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[var(--background)] overflow-hidden">
+              <div class="h-full rounded-full" style="width:${pct}%; background:var(${CHART_VARS[i % CHART_VARS.length]});"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const storeByCat = {};
+      DATA.conversations.forEach(c => { storeByCat[c.category] = (storeByCat[c.category] || 0) + c.disk_bytes; });
+      const sortedStore = Object.entries(storeByCat).sort((a, b) => b[1] - a[1]);
+      const totalDisk = Math.max(1, DATA.totals.disk_bytes_brain);
+      document.getElementById('storageBreakdown').innerHTML = sortedStore.map(([cat, bytes], i) => {
+        const pct = (100 * bytes / totalDisk).toFixed(1);
+        return `
+          <div class="space-y-1 text-xs">
+            <div class="flex justify-between">
+              <span class="font-medium text-[var(--foreground)]">${esc(cat)}</span>
+              <span class="font-mono tabular-nums text-[var(--muted-foreground)]">${fmtBytes(bytes)} (${pct}%)</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[var(--background)] overflow-hidden">
+              <div class="h-full rounded-full" style="width:${pct}%; background:var(${CHART_VARS[i % CHART_VARS.length]});"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function initSessionFilters() {
+      const catSel = document.getElementById('categoryFilter');
+      const modSel = document.getElementById('modelFilter');
+      catSel.innerHTML = '<option value="all">All Categories</option>';
+      modSel.innerHTML = '<option value="all">All Models</option>';
+      const cats = [...new Set(DATA.conversations.map(c => c.category))].sort();
+      const mods = [...new Set(DATA.conversations.map(c => c.primary_model))].sort();
+      cats.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; catSel.appendChild(o); });
+      mods.forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = m; modSel.appendChild(o); });
+    }
+
+    function getFilteredSessions() {
+      const q = state.search.trim().toLowerCase();
+      return DATA.conversations.filter(c => {
+        if (state.category !== 'all' && c.category !== state.category) return false;
+        if (state.model !== 'all' && c.primary_model !== state.model) return false;
+        if (q) {
+          const toolNames = (c.top_tools || []).map(x => x[0]).join(' ');
+          const hay = `${c.title} ${c.id} ${c.category} ${c.primary_model} ${toolNames}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        if (state.sort === 'updated_at') return (b.updated_at || '').localeCompare(a.updated_at || '');
+        return (b[state.sort] || 0) - (a[state.sort] || 0);
+      });
+    }
+
+    function renderSessionsTable() {
+      const list = getFilteredSessions();
+      const hasFilters = state.search || state.category !== 'all' || state.model !== 'all';
+      document.getElementById('resetFiltersBtn').classList.toggle('hidden', !hasFilters);
+
+      const sumTokens = list.reduce((acc, x) => acc + x.total_tokens, 0);
+      document.getElementById('filteredSummary').textContent =
+        `Showing ${list.length} of ${DATA.conversations.length} sessions • ${fmtCompact(sumTokens)} tokens in selection`;
+
+      const tbody = document.getElementById('sessionsTableBody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-[var(--muted-foreground)]">No sessions match the current filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(s => `
+        <tr class="session-row hover:bg-[var(--background)] cursor-pointer tabular-nums" data-id="${s.id}">
+          <td class="py-2.5 px-4 max-w-[260px]">
+            <div class="font-medium text-[var(--foreground)] truncate" title="${esc(s.title)}">${esc(s.title)}</div>
+            <div class="font-mono text-[var(--muted-foreground)]">${esc(s.id)}</div>
+          </td>
+          <td class="py-2.5 px-3 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">${esc(s.category)}</span>
+          </td>
+          <td class="py-2.5 px-3 whitespace-nowrap text-[var(--muted-foreground)]">${esc(s.primary_model)}</td>
+          <td class="py-2.5 px-3 text-right">${s.model_calls}</td>
+          <td class="py-2.5 px-3 text-right">${s.tool_calls}</td>
+          <td class="py-2.5 px-3 text-right font-medium text-[var(--foreground)]">${fmtCompact(s.total_tokens)}</td>
+          <td class="py-2.5 px-3 text-right ${s.cache_hit_pct >= 80 ? 'text-[var(--success)]' : 'text-[var(--muted-foreground)]'}">${s.cache_hit_pct}%</td>
+          <td class="py-2.5 px-3 text-right text-[var(--muted-foreground)]">${fmtBytes(s.disk_bytes)}</td>
+          <td class="py-2.5 px-4 text-right whitespace-nowrap text-[var(--muted-foreground)]">${fmtShortDate(s.date)}</td>
+        </tr>
+      `).join('');
+      attachSessionRowClicks(tbody);
+    }
+
+    function openSessionModal(id) {
+      const s = DATA.conversations.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById('modalTitle').textContent = s.title;
+      document.getElementById('modalId').textContent = `Anonymized ID: ${s.id}`;
+      document.getElementById('modalCategory').textContent = s.category;
+      document.getElementById('modalModel').textContent = s.primary_model;
+
+      const pCache = (100 * s.cache_read_tokens / Math.max(1, s.total_tokens)).toFixed(1);
+      const pIn = (100 * s.input_tokens / Math.max(1, s.total_tokens)).toFixed(1);
+      const pOut = (100 * s.output_tokens / Math.max(1, s.total_tokens)).toFixed(1);
+
+      document.getElementById('modalBody').innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--muted-foreground)]">Total Tokens</div><div class="text-base font-semibold mt-0.5">${fmtCompact(s.total_tokens)}</div></div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--muted-foreground)]">Cache Hit Rate</div><div class="text-base font-semibold text-[var(--success)] mt-0.5">${s.cache_hit_pct}%</div></div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--muted-foreground)]">Calls / Tools</div><div class="text-base font-semibold mt-0.5">${s.model_calls} / ${s.tool_calls}</div></div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--muted-foreground)]">Active Span</div><div class="text-base font-semibold mt-0.5">${fmtDuration(s.duration_sec)}</div></div>
+        </div>
+        <div class="space-y-2">
+          <div class="font-medium text-[var(--foreground)]">Token Breakdown</div>
+          <div class="w-full h-3.5 rounded-md overflow-hidden flex border border-[var(--border)]">
+            <div style="width:${pCache}%; background:var(--chart-1);"></div>
+            <div style="width:${pIn}%; background:var(--chart-2);"></div>
+            <div style="width:${Math.max(1, Number(pOut))}%; background:var(--chart-3);"></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 tabular-nums text-[var(--muted-foreground)]">
+            <div>Cache Read: <strong class="text-[var(--foreground)]">${fmtNum(s.cache_read_tokens)}</strong></div>
+            <div>Uncached Input: <strong class="text-[var(--foreground)]">${fmtNum(s.input_tokens)}</strong></div>
+            <div>Output: <strong class="text-[var(--foreground)]">${fmtNum(s.output_tokens)}</strong></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <div class="font-medium text-[var(--foreground)]">Top Tools Used</div>
+            ${(s.top_tools && s.top_tools.length) ? s.top_tools.map(([name, cnt]) => `
+              <div class="flex items-center justify-between py-1 border-b border-[var(--card-border)]">
+                <span class="font-mono text-[var(--foreground)]">${esc(name)}</span>
+                <span class="font-mono tabular-nums text-[var(--muted-foreground)]">${cnt} calls</span>
+              </div>
+            `).join('') : '<div class="text-[var(--muted-foreground)]">No tool calls recorded.</div>'}
+          </div>
+          <div class="space-y-2">
+            <div class="font-medium text-[var(--foreground)]">Metadata &amp; Footprint</div>
+            <div class="space-y-1.5 text-[var(--muted-foreground)] tabular-nums">
+              <div class="flex justify-between"><span>Created:</span><span class="text-[var(--foreground)]">${(s.created_at||'').replace('T',' ').slice(0,19)}</span></div>
+              <div class="flex justify-between"><span>Last Updated:</span><span class="text-[var(--foreground)]">${(s.updated_at||'').replace('T',' ').slice(0,19)}</span></div>
+              <div class="flex justify-between"><span>User Turns:</span><span class="text-[var(--foreground)]">${s.user_turns}</span></div>
+              <div class="flex justify-between"><span>Command Errors:</span><span class="${s.errors > 0 ? 'text-[var(--error)] font-medium' : 'text-[var(--foreground)]'}">${s.errors}</span></div>
+              <div class="flex justify-between"><span>Artifacts / Media:</span><span class="text-[var(--foreground)]">${s.artifacts} / ${s.media}</span></div>
+              <div class="flex justify-between"><span>Disk Footprint:</span><span class="text-[var(--foreground)]">${fmtBytes(s.disk_bytes)}</span></div>
+            </div>
+          </div>
+        </div>
+      `;
+      const modal = document.getElementById('sessionModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSessionModal() {
+      const modal = document.getElementById('sessionModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function attachSessionRowClicks(container) {
+      container.querySelectorAll('.session-row').forEach(row => {
+        row.addEventListener('click', () => openSessionModal(row.dataset.id));
+      });
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.setAttribute('aria-selected', btn.dataset.tab === tab ? 'true' : 'false'));
+      ['overview','models','tools','sessions'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab));
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function renderAll() {
+      if (!DATA) return;
+      renderHeaderMeta();
+      renderKPIs();
+      renderDailyChart();
+      renderCategories();
+      renderHeatmap();
+      renderTopSessions();
+      renderModelsTab();
+      renderToolsTab();
+      renderSessionsTable();
+    }
+
+    async function loadData() {
+      const errEl = document.getElementById('errorBanner');
+      errEl.classList.add('hidden');
+      try {
+        const res = await fetch(`./data/usage_data.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        DATA = await res.json();
+        initSessionFilters();
+        renderAll();
+      } catch (err) {
+        errEl.textContent = `Failed to load ./data/usage_data.json (${err.message}).`;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', loadData);
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('ag-theme', isDark ? 'dark' : 'light');
+    });
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      if (DATA) downloadFile('antigravity-usage-report.json', JSON.stringify(DATA, null, 2), 'application/json');
+    });
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      if (!DATA) return;
+      const cols = ['id','title','category','primary_model','date','user_turns','model_calls','tool_calls','input_tokens','cache_read_tokens','output_tokens','total_tokens','cache_hit_pct','errors','disk_bytes'];
+      const rows = [cols.join(',')].concat(DATA.conversations.map(c => cols.map(k => `"${String(c[k] ?? '').replace(/"/g, '""')}"`).join(',')));
+      downloadFile('antigravity-sessions.csv', rows.join('\n'), 'text/csv;charset=utf-8;');
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    document.getElementById('viewAllSessionsBtn').addEventListener('click', () => switchTab('sessions'));
+    document.querySelectorAll('#dailyMetricControls button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.dailyMetric = btn.dataset.metric;
+        document.querySelectorAll('#dailyMetricControls button').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        renderDailyChart();
+      });
+    });
+
+    document.getElementById('sessionSearch').addEventListener('input', e => { state.search = e.target.value; renderSessionsTable(); });
+    document.getElementById('categoryFilter').addEventListener('change', e => { state.category = e.target.value; renderSessionsTable(); });
+    document.getElementById('modelFilter').addEventListener('change', e => { state.model = e.target.value; renderSessionsTable(); });
+    document.getElementById('sortSelect').addEventListener('change', e => { state.sort = e.target.value; renderSessionsTable(); });
+    document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+      state.search = ''; state.category = 'all'; state.model = 'all'; state.sort = 'updated_at';
+      document.getElementById('sessionSearch').value = '';
+      document.getElementById('categoryFilter').value = 'all';
+      document.getElementById('modelFilter').value = 'all';
+      document.getElementById('sortSelect').value = 'updated_at';
+      renderSessionsTable();
+    });
+
+    document.getElementById('closeModalBtn').addEventListener('click', closeSessionModal);
+    document.getElementById('sessionModal').addEventListener('click', e => { if (e.target.id === 'sessionModal') closeSessionModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSessionModal(); });
+
+    loadData();
+  </script>
+</body>
+</html>
