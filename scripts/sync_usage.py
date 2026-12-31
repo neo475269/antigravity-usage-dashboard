@@ -40,7 +40,9 @@ def pretty_model_name(raw):
         "gemini-4-hydrogen-tiered-medium": "Gemini Hydrogen (Medium)",
         "gemini-4-hydrogen-medium": "Gemini Hydrogen (Medium)",
         "gemini-4-hydrogen-tiered-low": "Gemini Hydrogen (Low)",
+        "gemini-4-hydrogen-low": "Gemini Hydrogen (Low)",
         "gemini-4-neon-tiered-high": "Gemini Neon (High)",
+        "gemini-4-neon-high": "Gemini Neon (High)",
         "gemini-4-neon-tiered-xhigh": "Gemini Neon (XHigh)",
         "gemini-4-neon-tiered-medium": "Gemini Neon (Medium)",
         "gemini-4-neon-medium": "Gemini Neon (Medium)",
@@ -53,6 +55,7 @@ def pretty_model_name(raw):
         "gemini-4-helium-tiered-xhigh": "Gemini Helium (XHigh)",
         "gemini-4-helium-tiered-medium": "Gemini Helium (Medium)",
         "gemini-4-helium-medium": "Gemini Helium (Medium)",
+        "gemini-helium-medium": "Gemini Helium (Medium)",
         "gemini-4-helium-tiered-low": "Gemini Helium (Low)",
     }
     return mapping.get(raw, raw)
